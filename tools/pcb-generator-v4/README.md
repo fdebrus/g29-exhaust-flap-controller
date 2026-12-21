@@ -11,12 +11,14 @@ python3 export_jlc.py                                         # BOM, positions, 
 ```
 
 - `build_pcb.py` - footprints, positions, nets, board outline, edge keep-out ring (the netlist lives here)
-- `run_all.sh` - design rules (0.3 mm signal / 0.6 mm power, 0.2 mm clearance), Specctra export, autorouting, finishing
-- `finish_pcb.py` - imports the routes, adds ground pours and silkscreen, runs DRC
+- `run_all.sh` - design rules (0.3 mm signal / 0.6 mm power, 0.2 mm clearance), Specctra export, autorouting,
+  finishing; repeats the routing until the DRC is clean (the autorouter is not deterministic)
+- `finish_pcb.py` - imports the routes, removes the autorouter's duplicate and dead-end segments, adds ground
+  pours and silkscreen, runs DRC
 - `export_jlc.py` - writes `hardware/v4-can-xiao-esp32c3/jlcpcb/` (the BOM table with the LCSC numbers lives here)
 
 Output of `run_all.sh`: `g29_flap_can.kicad_pcb` and `drc.rpt` in this folder.
 
 DRC on the current board: 0 errors, 0 warnings (apart from KiCad's "library not configured"
-notes), 0 unconnected pads. The autorouter reports two connections left open; they are ground
-connections closed by the pours, which is what the DRC result confirms.
+notes), 0 unconnected pads. When the autorouter reports connections left open on a run that
+passes, they are ground connections closed by the pours.

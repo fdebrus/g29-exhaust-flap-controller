@@ -31,12 +31,11 @@
 #include "flap_core.h"
 
 // ===================== Pins (Seeed XIAO ESP32-C3; strapping pins 2/8/9 not used) =====================
-constexpr int PIN_VSENSE  = 3;    // D1  <- +12 V through 1M / 100k
 constexpr int PIN_BTN     = 4;    // D2  <- push button to GND (10k pull-up on the board). Wakes the board.
-constexpr int PIN_CAN_RX  = 5;    // D3  <- SN65HVD230 R
-constexpr int PIN_CAN_TX  = 6;    // D4  -> SN65HVD230 D
+constexpr int PIN_LED     = 6;    // D4  -> button indicator LED (through Q1). HIGH = lit
 constexpr int PIN_CAN_STB = 7;    // D5  -> SN65HVD230 Rs: HIGH = standby (10k pull-up on the board), LOW = on
-constexpr int PIN_LED     = 10;   // D10 -> button indicator LED (through Q1). HIGH = lit
+constexpr int PIN_CAN_TX  = 10;   // D10 -> SN65HVD230 D
+constexpr int PIN_CAN_RX  = 20;   // D7  <- SN65HVD230 R
 
 // ===================== Configuration =====================
 // BENCH_MODE true: never sleeps, logs on USB serial, console commands (see printHelp). For the
@@ -49,8 +48,6 @@ constexpr bool BENCH_MODE = false;
 //   flap::Protocol::MHD_2F02  the MHD tune's own command (2F 02 nn)
 constexpr flap::Protocol FLAP_PROTOCOL = flap::Protocol::BMW_60FD;
 
-constexpr uint32_t VBAT_MIN_MV      = 11300;  // below this at the board, a press is refused (0 = no check)
-constexpr float    VSENSE_RATIO     = 11.0f;  // (1M + 100k) / 100k
 constexpr uint32_t IDLE_BEFORE_SLEEP_MS = 3000;
 constexpr uint32_t POWER_UP_AWAKE_MS = 15000;  // after power-up only: time to start an upload over USB
 constexpr uint32_t BTN_DEBOUNCE_MS  = 30;
@@ -162,13 +159,6 @@ void ledUpdate() {
   }
 }
 
-// ===================== Supply voltage =====================
-uint32_t supplyMilliVolts() {
-  uint32_t sum = 0;
-  for (int i = 0; i < 8; i++) sum += analogReadMilliVolts(PIN_VSENSE);
-  return (uint32_t)((sum / 8.0f) * VSENSE_RATIO);
-}
-
 // ===================== Events =====================
 const char* eventName(flap::Event e) {
   switch (e) {
@@ -208,17 +198,10 @@ void handleEvent(flap::Event e) {
 }
 
 void onPress() {
-  if (controller.idle()) {
-    if (VBAT_MIN_MV && supplyMilliVolts() < VBAT_MIN_MV) {
-      LOG("[flap] refused: supply %lu mV\n", (unsigned long)supplyMilliVolts());
-      ledBlink(3, 120);
-      return;
-    }
-    if (!can.begin()) {
-      LOG("[can] driver did not start\n");
-      ledBlink(3, 120);
-      return;
-    }
+  if (controller.idle() && !can.begin()) {
+    LOG("[can] driver did not start\n");
+    ledBlink(3, 120);
+    return;
   }
   handleEvent(controller.buttonPressed());
 }
@@ -259,7 +242,7 @@ void printHelp() {
   Serial.println("  p  engine speed (OBD 01 0C)");
   Serial.println("  r  read flap state from the DME (22 62FD commanded %, 22 64FD position). Read only.");
   Serial.println("  o  send 'open' once            x  send 'hand back' once");
-  Serial.println("  b  same as a button press      v  supply voltage      s  state");
+  Serial.println("  b  same as a button press      s  state");
 }
 
 void printFrame(const flap::CanFrame& f) {
@@ -325,7 +308,6 @@ void consoleUpdate() {
     case 'o': if (!sniffing && can.begin()) reportResult("open", d.sendOpen()); break;
     case 'x': if (!sniffing && can.begin()) reportResult("hand back", d.sendRelease()); break;
     case 'b': if (!sniffing) pressPending = true; break;
-    case 'v': Serial.printf("[bench] supply %lu mV at the board\n", (unsigned long)supplyMilliVolts()); break;
     case 's': Serial.printf("[bench] state %u, frames sent %lu\n", (unsigned)controller.state(),
                             (unsigned long)d.framesSent()); break;
     case '?': case 'h': printHelp(); break;

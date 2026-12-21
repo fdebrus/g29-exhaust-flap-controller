@@ -65,7 +65,7 @@ before the `v1-removed` tag.
 Board v4 (CAN/UDS):
 
 - [x] Firmware, with a host test of the bus rules against a simulated car
-- [x] PCB v4 (XIAO ESP32-C3, SN65HVD230, 53 x 40 mm, DRC clean)
+- [x] PCB v4 (XIAO ESP32-C3, SN65HVD230, 44 x 40 mm, 23 parts, DRC clean)
 - [ ] D-CAN tap point behind the OBD socket (wire identification)
 - [ ] **Bench sequence on the car** ([docs/can-uds.md](docs/can-uds.md)): does the DME accept the command from D-CAN?
 - [ ] Sleep current measured

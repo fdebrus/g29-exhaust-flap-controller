@@ -49,8 +49,40 @@ for netnode in find(next(find(routes, 'network_out')), 'net'):
         b.Add(via); nv += 1
 print('tracks', nt, 'vias', nv)
 
+# ---- clean up autorouter leftovers: duplicated segments and dead-end stubs ----
+def key(t):
+    a, c = (t.GetStart().x, t.GetStart().y), (t.GetEnd().x, t.GetEnd().y)
+    return (t.GetLayer(), t.GetNetCode(), min(a, c), max(a, c))
+seen, dup = set(), []
+for t in b.GetTracks():
+    if t.GetClass() != 'PCB_TRACK': continue
+    k = key(t)
+    if k in seen: dup.append(t)
+    seen.add(k)
+for t in dup: b.Remove(t)
+
+def anchored(t, p):
+    """True if end p of track t touches a pad, a via or another track of its net."""
+    for o in b.GetTracks():
+        if o is t or o.GetNetCode() != t.GetNetCode() or o.m_Uuid == t.m_Uuid: continue
+        if o.GetClass() == 'PCB_VIA':
+            if o.HitTest(p): return True
+        elif o.GetLayer() == t.GetLayer() and o.HitTest(p): return True
+    for f in b.GetFootprints():
+        for pad in f.Pads():
+            if pad.GetNetCode() == t.GetNetCode() and pad.IsOnLayer(t.GetLayer()) and pad.HitTest(p): return True
+    return False
+stubs = 0
+while True:
+    dead = [t for t in b.GetTracks() if t.GetClass() == 'PCB_TRACK'
+            and not (anchored(t, t.GetStart()) and anchored(t, t.GetEnd()))]
+    if not dead: break
+    for t in dead: b.Remove(t)
+    stubs += len(dead)
+print('duplicate segments removed', len(dup), 'dead-end segments removed', stubs)
+
 # ---- drop GND tracks that hug the board edge (the ground pour connects these anyway) ----
-OX, OY, W, H = 100, 100, 53, 40
+OX, OY, W, H = 100, 100, 44, 40
 def near_edge(pt, lim=0.6):
     x, y = pcbnew.ToMM(pt.x) - OX, pcbnew.ToMM(pt.y) - OY
     return min(x, W - x, y, H - y) < lim
@@ -80,8 +112,12 @@ def silk(txt, x, y, size=1.0, layer=pcbnew.F_SilkS):
     b.Add(t)
 
 for f in b.GetFootprints():
-    if f.GetReference() in ("U1A", "U1B", "J1", "J2", "J3", "J4"): f.Reference().SetVisible(False)
-silk("LED+ LED-", 5.25, 30.4, 0.8)
+    if f.GetReference() in ("U1A", "U1B", "J1", "J2", "J3", "J4", "C4"): f.Reference().SetVisible(False)
+    # references that would sit on a neighbour: moved below their part
+    if f.GetReference() in ("D2", "C2"):
+        dy = 2.7 if f.GetReference() == "D2" else 1.75
+        f.Reference().SetPosition(pcbnew.VECTOR2I(f.GetPosition().x, f.GetPosition().y + mm(dy)))
+silk("LED+ LED-", 5.25, 30.6, 0.8)
 silk("BTN GND", 13.45, 30.4, 0.8)
 silk("CANH CANL", 21.65, 30.4, 0.8)
 silk("12V GND", 29.85, 30.4, 0.8)
