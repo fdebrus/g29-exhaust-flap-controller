@@ -27,6 +27,14 @@ ESP32-C3 PWM driver ---| NO              |
 Controls: the original 433 MHz key fob (ON / AUTO / OFF) and the kit's dashboard button, whose
 cabin box also transmits on 433 MHz. Nothing is wired from the dashboard to the board.
 
+## Alternative under evaluation: board v4, over the diagnostic bus
+
+Board **v4** does the same job without touching the actuator wiring: a wired push button, and the
+flap is opened with the DME's own diagnostic command over the car's diagnostic CAN (D-CAN). No
+relay, no PWM, no 433 MHz link, no cut wire; if the board fails the DME takes the flap back by
+itself within about 20 s. **It has not been tried on a car yet.** Details, sources and the test
+procedure: [docs/can-uds.md](docs/can-uds.md); board: [hardware/v4-can-xiao-esp32c3](hardware/v4-can-xiao-esp32c3/README.md).
+
 ## Hardware
 
 Board **v3**: Seeed XIAO ESP32-C3 on socket strips, **on-board 433 MHz receiver** (JSMSEMI
@@ -54,12 +62,24 @@ before the `v1-removed` tag.
 - [ ] Assembly, bench test, installation ([docs/installation.md](docs/installation.md))
 - [ ] Check fault memory after a few drives
 
+Board v4 (CAN/UDS):
+
+- [x] Firmware, with a host test of the bus rules against a simulated car
+- [x] PCB v4 (XIAO ESP32-C3, SN65HVD230, 53 x 40 mm, DRC clean)
+- [ ] D-CAN tap point behind the OBD socket (wire identification)
+- [ ] **Bench sequence on the car** ([docs/can-uds.md](docs/can-uds.md)): does the DME accept the command from D-CAN?
+- [ ] Sleep current measured
+- [ ] Enclosure
+
 ## Repository layout
 
 | Path                              | Content                                                      |
 | --------------------------------- | ------------------------------------------------------------ |
 | `firmware/g29_exhaust_flap_xiao/` | Firmware (Seeed XIAO ESP32-C3)                               |
 | `hardware/v3-xiao-esp32c3/`       | KiCad board, Gerbers, previews, DRC report, JLCPCB BOM + CPL, 3D-printed enclosure |
+| `firmware/g29_exhaust_flap_can/`  | Firmware for board v4 (CAN/UDS), with its host test          |
+| `hardware/v4-can-xiao-esp32c3/`   | Board v4: KiCad board, Gerbers, previews, JLCPCB BOM + CPL   |
+| `tools/pcb-generator-v4/`         | Scripts that regenerate board v4                             |
 | `tools/pcb-generator/`            | Scripts that regenerate the board (KiCad 7 + freerouting)    |
 | `docs/`                           | Findings, harness survey, measurement, installation, shopping list |
 
